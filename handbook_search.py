@@ -67,7 +67,39 @@ def search(question: str) -> List[dict]:
     with rule_id, title, text and source (from the passage's metadata), and score: how close it is,
     from 0 to 1, which is 1 minus the cosine distance Chroma returns.
     """
-    raise NotImplementedError("Module 2: fill in search()")
+    # Step 6: Get the question vector
+    query_vector = embed_question(question)
+    
+    # Step 7: Open the Chroma collection
+    collection = open_collection()
+    
+    # Step 8: Query the collection
+    results = collection.query(
+        query_embeddings=[query_vector],
+        n_results=TOP_K
+    )
+    
+    # Step 9: Extract the results from nested lists
+    ids = results['ids'][0]
+    distances = results['distances'][0]
+    metadatas = results['metadatas'][0]
+    
+    # Step 10: Build the passages list
+    passages = []
+    for i in range(len(ids)):
+        meta = metadatas[i]
+        score = max(0, min(1, 1 - distances[i]))
+        
+        passage = {
+            "rule_id": meta["rule_id"],
+            "title": meta["title"],
+            "text": meta["text"],
+            "source": meta["source"],
+            "score": score
+        }
+        passages.append(passage)
+    
+    return passages
 
 
 def found_rule_ids(reply: str, passages: List[dict]) -> List[str]:
@@ -76,4 +108,19 @@ def found_rule_ids(reply: str, passages: List[dict]) -> List[str]:
     A rule ID the search didn't find (for example a made-up FIN-099) is never in the list, so the desk
     never shows it as a source.
     """
-    raise NotImplementedError("Module 2: fill in found_rule_ids()")
+    # Step 11: Build a set of found rule IDs
+    found = {p['rule_id'] for p in passages}
+    
+    # Step 12: Find all rule ID mentions in the reply
+    mentioned_ids = RULE_ID.findall(reply)
+    
+    # Step 13: Filter and deduplicate
+    result = []
+    seen = set()
+    for rule_id in mentioned_ids:
+        if rule_id in found and rule_id not in seen:
+            result.append(rule_id)
+            seen.add(rule_id)
+    
+    # Step 14: Return the filtered list
+    return result
