@@ -12,7 +12,7 @@ from dotenv import load_dotenv
 from google import genai
 from google.genai import types
 from langsmith import traceable
-from tenacity import retry, stop_after_attempt, wait_exponential
+from tenacity import retry, stop_after_attempt, wait_exponential, RetryError
 
 load_dotenv()  # the keys come from .env; never print them
 
@@ -49,4 +49,50 @@ def call_gemini(message_text: str, system_instruction: str) -> dict:
       usage_metadata (prompt_token_count, candidates_token_count, total_token_count);
     - duration: the seconds the call took, including any retries.
     """
-    raise NotImplementedError("Module 1: fill in call_gemini()")
+    # Measure start time before any attempts
+    start_time = time.time()
+    
+    # Define internal helper with retry logic
+    @retry(stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=1, max=4))
+    def _attempt_call():
+        """Make one attempt to call Gemini. Tenacity retries this if it raises."""
+        # Create Gemini client with API key from environment
+        client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
+        
+        # Call generate_content with model, message, and system instruction
+        response = client.models.generate_content(
+            model=MODEL_NAME,
+            contents=message_text,
+            config=types.GenerateContentConfig(system_instruction=system_instruction)
+        )
+        
+        return response
+    
+    # Call the retry-decorated function, converting RetryError to GeminiAPIError
+    try:
+        response = _attempt_call()
+    except RetryError as e:
+        raise GeminiAPIError("Gemini API unavailable after 3 attempts") from e
+    
+    # Extract the reply text (empty string if none)
+    reply = getattr(response, "text", "")
+    
+    # Extract token counts from usage_metadata
+    usage = response.usage_metadata
+    usage_metadata = {
+        "input_tokens": usage.prompt_token_count,
+        "output_tokens": usage.candidates_token_count,
+        "total_tokens": usage.total_token_count
+    }
+    
+    # Calculate total duration including retries and waits
+    end_time = time.time()
+    duration = end_time - start_time
+    
+    # Build and return result
+    return {
+        "reply": reply,
+        "usage_metadata": usage_metadata,
+        "duration": duration
+    }
+
