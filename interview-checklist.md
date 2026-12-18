@@ -38,8 +38,8 @@ For each question, write two or three sentences in your own words, with one real
 1.
 2.
 3.
-4.
+4.If the Gemini API call fails, the application retries up to 3 times, with exponential waits of 1 and 2 seconds between attempts. If all attempts fail, it raises a GeminiAPIError, which the handler converts into a friendly connection error message.
 5.
 6.
-7.
+7.In my test, one answer used 44 input tokens and 43 output tokens, making a total of 87 tokens. The response took 1.57 seconds for one Gemini API call. The actual cost depends on the model's pricing and token usage.
 8.
