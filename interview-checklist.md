@@ -35,7 +35,7 @@ Some answers come from what **you** built, and some from the full FinnacleDesk y
 
 For each question, write two or three sentences in your own words, with one real number or file name from your build.
 
-1.
+1.When an employee asks a question, the chat page sends it to the server, which processes the request and gets a response from the AI. I have kept the different parts separate so each part has its own responsibility. For example, the employee's details are passed separately from their question
 2.In Module 2, I implemented handbook search in handbook_search.py, which retrieves the 5 most relevant rules using vector similarity. The found_rule_ids() function checks Gemini's reply against the IDs returned by search, so a made-up ID like FIN-099 cannot appear as a source.
 3.The system does not allow users to pretend to be another employee just by mentioning their ID in a message. It gets the employee's details separately and uses them to identify who is asking the question. This helps ensure that each employee's requests are handled using their own identity.
 4.If the Gemini API call fails, the application retries up to 3 times, with exponential waits of 1 and 2 seconds between attempts. If all attempts fail, it raises a GeminiAPIError, which the handler converts into a friendly connection error message.
