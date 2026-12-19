@@ -37,7 +37,7 @@ For each question, write two or three sentences in your own words, with one real
 
 1.
 2.In Module 2, I implemented handbook search in handbook_search.py, which retrieves the 5 most relevant rules using vector similarity. The found_rule_ids() function checks Gemini's reply against the IDs returned by search, so a made-up ID like FIN-099 cannot appear as a source.
-3.
+3.The system does not allow users to pretend to be another employee just by mentioning their ID in a message. It gets the employee's details separately and uses them to identify who is asking the question. This helps ensure that each employee's requests are handled using their own identity.
 4.If the Gemini API call fails, the application retries up to 3 times, with exponential waits of 1 and 2 seconds between attempts. If all attempts fail, it raises a GeminiAPIError, which the handler converts into a friendly connection error message.
 5.
 6.My handbook search uses vector embeddings and cosine similarity to find rules by meaning rather than exact keywords. It retrieves the top 5 relevant passages. I also use a set in found_rule_ids() to check whether a cited rule ID was actually found by search, making membership checks efficient.
