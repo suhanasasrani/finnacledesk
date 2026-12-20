@@ -43,5 +43,3 @@ In my testing, the AI usually took a few seconds to generate an answer. I also c
 In Module 5, I worked on the manager approval process. I created the parts that generate approval links, check whether they are valid and make sure that only the manager's first decision is accepted.
 
 In Module 6, I added two receipt tests. One used a normal receipt, which was automatically approved. The other contained hidden instructions, so the system correctly sent it to a manager for review. All 14 tests passed successfully.
-
-I followed the G.U.I.D.E. classroom workflow and used Kiro as my AI pair programmer. Kiro helped me understand the requirements, prepare plans, write the code and run the tests. I reviewed the suggestions and approved the steps before moving forward. It also helped maintain records of the work, decisions and commits. All the development records are available in the `guide-docs/` and `guide-history/` folders.
