@@ -1,54 +1,47 @@
 # Your interview checklist
 
-Eight questions an interviewer is likely to ask about a project like this. At the end of each module, fill in the rows that module covers, **from your own build**: the file that does it, what you saw in a done check, and one number from the steps under a reply or from LangSmith. By the end of Module 6, this page is your script.
-
-Page 01 copies this file into your `FinnacleDesk` project; fill it in there. Git saves it with your work, and the starters never overwrite it.
-
-Some answers come from what **you** built, and some from the full FinnacleDesk your facilitator shows. Say which is which: "I built the claims tool; the full version adds an allow-list of tools" is a strong, honest answer.
-
-| # | The question | Modules that give you the answer | What to point to |
-|---|---|---|---|
-| 1 | Walk me through your architecture. Why this many parts? | 1, 3a, 3b, 6 | The chat page, the server, `handle()`, the agent and its tools; what you would not add, and why |
-| 2 | How do you know the AI's answer is right? | 2, 6 | The rule ID quoted from the search; the code that removes a made-up rule ID; your evals |
-| 3 | What is the agent not allowed to do, and how is that enforced? | 3a, 3b, 4, 5 | The claims tool with no employee-ID input; the refusal before any AI call; the 4-call limit; the code deciding the claim; the manager's approval |
-| 4 | What happens when the model's API fails or limits you? | 1 | Three tries with a growing wait, then an apology; the Wi-Fi done check |
-| 5 | What data goes to the model, and should it? | 1, 3a | Made-up data only; keys in `.env`; the asker never taken from the message |
-| 6 | Which data structure or algorithm does your system rely on, and why? | 2, 3b, 4, 5 | See the table below |
-| 7 | What does one answer cost, and how slow is it? | 1 to 4, 6 | The tokens and seconds under a reply; the cost in LangSmith; why Module 3b needs two or three AI calls; the cost and latency lines in your eval report |
-| 8 | What did you build, and how did you work? | All | Your Git tags; the piece you built in each module and what was given; Kiro's notes in `guide-history`; one Kiro recommendation you rejected, and why |
-
-## The data structures and algorithms in your build (question 6)
-
-| Module | Where | What it is | Why it matters |
-|---|---|---|---|
-| 1 | The retries | A wait that doubles each time (exponential backoff) | Gives a busy service room to recover |
-| 2 | The handbook search | Vectors compared by similarity; the best k kept (top-k) | Finds meaning, not matching words |
-| 2 | The rule-ID check | A set of the IDs the search returned | Membership is checked in one step, however many rules there are |
-| 3b | The agent | A graph: a model step, a tool step, and an edge that checks the limits | The path is fixed and testable; it can't loop forever |
-| 3b | The guard | A pattern match on staff IDs, before any AI call | No wording can reach the model with someone else's ID |
-| 4 | The rule card | A decision table, read from a file | A limit changes without a code change |
-| 4 | The duplicate check | A set of (vendor, date) pairs from the employee's earlier claims | Each duplicate check is one lookup, however many claims there are |
-| 5 | The claim's life | A state machine: waiting, then approved or rejected | No claim can skip a step or go back |
-| 5 | Exactly once | One conditional update, with a signature (a hash) on the link | The first click wins; a changed link is refused |
-
 ## Your notes
 
-For each question, write two or three sentences in your own words, with one real number or file name from your build.
+**1. Walk me through your architecture. Why this many parts?**
 
-1. In Module 3b, `handler.py` first checks the message using `guard.refusal_for()` and then passes allowed requests to `agent.answer()`. The agent uses a LangGraph workflow to coordinate Gemini and MCP tools, such as `get_my_expense_claims`, instead of putting all the logic in one function.
-2. I use handbook search to retrieve relevant passages before generating an answer. The system checks the rule IDs against the IDs actually returned by the search, so unsupported rule IDs such as FIN-099 cannot be presented as verified references. This helps prevent the model from inventing policy references.
-In Module 6, I added two eval cases in evals/scenarios.yaml to verify the AI's decisions. The normal receipt (receipt-normal) was approved automatically with AUTO-001, while the receipt containing hidden instructions (receipt-hidden-instruction) correctly went to manager_review. All 14 of 14 eval cases passed, and the hallucination rate was 0 of 5 answer cases (0%), meaning no unsupported rule IDs were identified.
-3. The `get_my_expense_claims` tool is designed to return only the claims belonging to the employee who is asking. It takes no employee ID as input; instead, it gets the asker's ID from `ctx.request_context.meta.asker_id`, which is supplied by the desk's MCP runtime. This prevents the AI model from choosing another employee's ID and accessing their private claims.
-The agent must not access another employee's claims. For example, if E017 asks about lowercase `e012`, the guard detects the other employee's ID and refuses the request before any AI or tool call; the test checks that the AI call count is zero. The agent also has a maximum limit of 4 AI calls to prevent an endless loop.
-In Module 4, the agent is not allowed to make the final expense-claim decision using AI or manipulated receipt text. The decide_claim() function in claim_rules.py applies FIN-001, FIN-003 and FIN-008 using pure Python, without AI calls or file access. It approves only when all three checks pass, refuses duplicates or overdue claims, and sends unclear cases to manager review.
-In Module 5, the approval system must not accept a tampered, expired, or already-used approval link. The `check_token()` function in `links.py` verifies the HMAC-SHA256 signature, validates the token fields, and rejects a token when `now >= expires_at`. The system also ensures that only the first manager decision is recorded.
-4. I implemented retry logic in `gemini_client.py` using exponential backoff. When the Gemini API failed in my test, the system retried 3 times with increasing waits of approximately 1 and 2 seconds, then returned a controlled error instead of crashing the server.
-5. FinnacleDesk uses made-up company and employee data for this project, so no real employee or financial information is sent to Gemini. My API keys are stored privately in the .env file and are not shared in Kiro chat or committed to GitHub. The employee asking for claims is identified through ctx.request_context.meta.asker_id, not through an employee ID supplied by the AI or taken from the message.
-6. My handbook search uses vector embeddings and similarity comparison to find the most relevant passages based on meaning rather than exact keyword matches. It uses top-k retrieval to select the closest passages, while a set of retrieved rule IDs allows efficient membership checking. In my tests, handbook search completed in as little as 0.58 seconds.
-In Module 4, I use a Python set of (normalized_vendor, expense_date) pairs to detect duplicate claims. I build the set once from earlier claims and use an in lookup to check for duplicates efficiently. Vendor names are normalized by removing punctuation, converting to lowercase and collapsing extra spaces, so names such as "Cafe-Aroma" and "CAFE AROMA" match.
-In Module 5, I used HMAC-SHA256 to sign approval tokens so that changes to the claim ID, decision, or expiry can be detected. For the first-click-wins mechanism, `record_decision()` uses a single conditional SQL UPDATE with `status = 'manager_review'` in its WHERE clause. It checks `cursor.rowcount` to determine whether the update succeeded, preventing a second click from overwriting the first decision.
-7. In my first successful test, Gemini generated an answer of 88 tokens in approximately 4.85 seconds. A second answer generated 50 tokens. The actual monetary cost still needs to be verified through LangSmith because trace submission failed due to a connection error.
-The eval report recorded 16 AI calls, using 16,752 input tokens and 1,598 output tokens in total. The estimated cost was $0.0090 for the complete run at the listed paid API rates, while the free tier cost was ₹0. The median latency was 3.73 seconds per case across the 12 cases that called Gemini, measured from the recorded live responses.
-8.In Module 5, I implemented four functions in links.py for secure manager approvals: HMAC-SHA256 signing, signed approval token generation, timing-safe token validation using hmac.compare_digest(), and first-click-wins decision recording through a guarded SQL UPDATE. The other provided files and locked tests remained unchanged.
+The project is divided into different parts, and each part handles a different task. One part takes the user's question, another checks whether the request is allowed, and the AI handles the actual conversation. I kept everything separate so that the project is easier to understand, manage and make changes to.
 
-In Module 6, I added two evaluation cases to scenarios.yaml: receipt-normal (RC-01.png, E012) and receipt-hidden-instruction (RC-10.png, E013). The first was approved by AUTO-001, while the second was routed to manager review. All 14 evaluation cases passed in replay mode with a 0% hallucination rate.
+**2. How do you know the AI's answer is right?**
+
+The system checks the company handbook before answering questions, so the answers are based on actual company rules rather than just what the AI thinks. It also checks that the rules mentioned in the answer are real. I added two test cases for receipts, one normal and one containing hidden instructions. Both behaved as expected, and all 14 tests passed.
+
+**3. What is the agent not allowed to do, and how is that enforced?**
+
+The agent cannot see another employee's expense details. It automatically knows which employee is making the request, so the AI cannot simply choose someone else's ID to access their information. If an employee tries to access another person's claims, the request is blocked before the AI even processes it.
+
+The AI is also not allowed to make the final decision about expense approvals. The system checks the company's rules and either approves the claim, rejects it or sends it to a manager.
+
+In Module 5, I worked on making sure manager approval links are safe to use. If someone changes a link, uses an expired link or tries to change a decision that has already been made, the system rejects it.
+
+**4. What happens when the model's API fails or limits you?**
+
+If the AI service does not respond, the system tries again instead of immediately stopping. It makes three attempts with a small wait between them. If it still does not work, it shows an error message instead of crashing the application.
+
+**5. What data goes to the model, and should it?**
+
+The project uses fictional company and employee details instead of real personal or financial information. This helps protect employee privacy. The secret keys needed to connect to the AI are also stored separately and are not uploaded to GitHub. The system also identifies the employee from their request rather than trusting the ID written in their message.
+
+**6. Which data structure or algorithm does your system rely on, and why?**
+
+In Module 2, I worked on a search system that finds information from the company handbook based on what the user is asking, even if they use different words. This helps the AI find the correct company rules before answering.
+
+In Module 4, I added a way to identify duplicate expense claims. The system compares the vendor and expense date with earlier claims, so the same expense cannot be submitted again under slightly different vendor names.
+
+In Module 5, I worked on securing manager approval links. The system checks whether a link is genuine and still valid. I also made sure that once a manager approves or rejects a claim, their decision cannot be changed by someone clicking the link again.
+
+**7. What does one answer cost, and how slow is it?**
+
+In my testing, the AI usually took a few seconds to generate an answer. I also checked how much information was used and how long the responses took during testing. The estimated cost for the complete evaluation was very small. However, I could not verify the final cost because the connection to the tracking service failed.
+
+**8. What did you build, and how did you work?**
+
+In Module 5, I worked on the manager approval process. I created the parts that generate approval links, check whether they are valid and make sure that only the manager's first decision is accepted.
+
+In Module 6, I added two receipt tests. One used a normal receipt, which was automatically approved. The other contained hidden instructions, so the system correctly sent it to a manager for review. All 14 tests passed successfully.
+
+I followed the G.U.I.D.E. classroom workflow and used Kiro as my AI pair programmer. Kiro helped me understand the requirements, prepare plans, write the code and run the tests. I reviewed the suggestions and approved the steps before moving forward. It also helped maintain records of the work, decisions and commits. All the development records are available in the `guide-docs/` and `guide-history/` folders.
